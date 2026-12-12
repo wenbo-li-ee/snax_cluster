@@ -3,9 +3,8 @@
 // SPDX-License-Identifier: SHL-0.51
 
 // Dual VersaCore FP16xINT4 accelerator cluster configuration.
-// Apart from VersaCore A/C/D floating-point types and the dedicated accelerator
-// generation target, this matches
-// snax_dual_versacore_int16x4_multidim_spatial_k8_8x4_4lane.hjson.
+// HeMAiA INT16xINT4 DMA and AXI reference at e902b9b6
+// snax_dual_versacore_int16x4_multidim_spatial_k8_8x4_4lane_bgran2_highgran_search_2.hjson
 
 {
     nr_s1_quadrant: 1
@@ -39,11 +38,13 @@
         cluster_periph_size: 64
         zero_mem_size: 64
         dma_data_width: 512
-        dma_axi_req_fifo_depth: 32
+        dma_axi_req_fifo_depth: 64
         dma_req_fifo_depth: 8
+        dma_axi_to_tcdm_buf_depth: 3
+        dma_xbar_fall_through: true
         observable_pin_width: 8
         narrow_trans: 4
-        wide_trans: 32
+        wide_trans: 64
         dma_user_width: 1
         enable_debug: false
         vm_support: false
@@ -67,14 +68,13 @@
             lat_sdotp: 2
             fpu_pipe_config: BEFORE
             narrow_xbar_latency: CUT_ALL_PORTS
-            wide_xbar_latency: CUT_ALL_AX
-            wide_xbar_fall_through: true
+            wide_xbar_latency: CUT_ALL_PORTS
             register_core_req: true
             register_core_rsp: true
             register_offload_req: true
             register_offload_rsp: true
             register_ext_narrow: true
-            register_ext_wide: false
+            register_ext_wide: true
         }
         hives:
         [
@@ -269,7 +269,6 @@
             writer_buffer: 12
             reader_agu_temporal_dimension: 5
             writer_agu_temporal_dimension: 5
-            has_gather_scatter: false
             writer_extensions:
             {
                 HasVerilogMemset: {}
