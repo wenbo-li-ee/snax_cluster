@@ -24,13 +24,6 @@ class AddressGenUnitCfgIO(param: AddressGenUnitParam) extends Bundle {
   val temporalBounds    = Vec(param.temporalDimension, UInt(param.addressWidth.W))
   val temporalStrides   = Vec(param.temporalDimension, UInt(param.addressWidth.W))
   val addressRemapIndex = UInt(log2Ceil(param.tcdmLogicWordSize.length).W)
-  // Optional XDMA-only indexed-token mode:
-  //   0: original Cartesian spatial stride
-  //   1: one programmable token offset per group of consecutive lanes
-  // Generic accelerator streamers elaborate both fields to zero width.
-  val addressMode = UInt((if (param.hasGatherScatter) 1 else 0).W)
-  val tokenOffsets =
-    Vec(param.indexedOffsetCount, UInt(param.addressWidth.W))
 
   def connectWithList(csrList: IndexedSeq[UInt]): IndexedSeq[UInt] = {
     var remainingCSR = csrList
@@ -59,17 +52,6 @@ class AddressGenUnitCfgIO(param: AddressGenUnitParam) extends Bundle {
       remainingCSR = remainingCSR.tail
     } else {
       addressRemapIndex := 0.U
-    }
-
-    if (param.hasGatherScatter) {
-      addressMode := remainingCSR.head
-      remainingCSR = remainingCSR.tail
-      for (i <- 0 until tokenOffsets.length) {
-        tokenOffsets(i) := remainingCSR.head
-        remainingCSR = remainingCSR.tail
-      }
-    } else {
-      addressMode := 0.U
     }
 
     remainingCSR
@@ -152,9 +134,9 @@ class AddressGenUnit(param: AddressGenUnitParam, moduleNamePrefix: String = "unn
     (0 until param.spatialBounds(i)).map(io.cfg.spatialStrides(i) * _.U)
   }
 
-  val cartesianSpatialOffsets = for (i <- 0 until param.numChannel) yield {
+  val spatialOffsets = for (i <- 0 until param.numChannel) yield {
     var remainder     = i
-    var spatialOffset = 0.U(param.addressWidth.W)
+    var spatialOffset = temporalOffset
     for (j <- 0 until param.spatialBounds.length) {
       spatialOffset = spatialOffset + spatialOffsetTable(j)(
         remainder % param.spatialBounds(j)
@@ -167,17 +149,7 @@ class AddressGenUnit(param: AddressGenUnitParam, moduleNamePrefix: String = "unn
   // Calculate all addresses for different channels together
   val currentAddress = Wire(Vec(io.addr.length, UInt(param.addressWidth.W)))
   currentAddress.zipWithIndex.foreach { case (address, index) =>
-    val spatialOffset = if (param.hasGatherScatter) {
-      val indexedOffset =
-        io.cfg.tokenOffsets(index / param.indexedLanesPerOffset) +
-          (index % param.indexedLanesPerOffset * param.indexedLaneByteStride).U
-      Mux(
-        io.cfg.addressMode === 1.U,
-        indexedOffset,
-        cartesianSpatialOffsets(index)
-      )
-    } else cartesianSpatialOffsets(index)
-    address := io.cfg.ptr + temporalOffset + spatialOffset
+    address := io.cfg.ptr + spatialOffsets(index)
   }
 
   // Connect it to the input of outputBuffer

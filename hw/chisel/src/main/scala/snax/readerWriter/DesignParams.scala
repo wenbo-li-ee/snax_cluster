@@ -27,70 +27,10 @@ class AddressGenUnitParam(
   val outputBufferDepth: Int,
   val tcdmSize:          Int,
   val tcdmPhysWordSize:  Int,
-  val tcdmLogicWordSize: Seq[Int],
-  // XDMA-only optional mode. Generic accelerator streamers leave this false,
-  // so their CSR map and generated hardware remain unchanged.
-  val hasGatherScatter:      Boolean = false,
-  val indexedLanesPerOffset: Int     = 2,
-  val indexedLaneByteStride: Int     = 8
-) {
-  require(!hasGatherScatter || indexedLanesPerOffset > 0)
-  require(!hasGatherScatter || indexedLaneByteStride > 0)
-  require(!hasGatherScatter || numChannel % indexedLanesPerOffset == 0)
-  val indexedOffsetCount =
-    if (hasGatherScatter) numChannel / indexedLanesPerOffset else 0
-}
+  val tcdmLogicWordSize: Seq[Int]
+)
 
 object AddressGenUnitParam {
-  def apply(
-    spatialBounds:          List[Int],
-    temporalDimension:      Int,
-    numChannel:             Int,
-    outputBufferDepth:      Int,
-    tcdmSize:               Int,
-    tcdmPhysWordSize:       Int,
-    tcdmLogicWordSize:      Seq[Int],
-    hasGatherScatter:       Boolean,
-    indexedLanesPerOffset: Int,
-    indexedLaneByteStride: Int
-  ): AddressGenUnitParam =
-    new AddressGenUnitParam(
-      spatialBounds          = spatialBounds,
-      temporalDimension      = temporalDimension,
-      addressWidth           = log2Ceil(tcdmSize) + 10,
-      numChannel             = numChannel,
-      outputBufferDepth      = outputBufferDepth,
-      tcdmSize               = tcdmSize,
-      tcdmPhysWordSize       = tcdmPhysWordSize,
-      tcdmLogicWordSize      = tcdmLogicWordSize,
-      hasGatherScatter       = hasGatherScatter,
-      indexedLanesPerOffset = indexedLanesPerOffset,
-      indexedLaneByteStride = indexedLaneByteStride
-    )
-
-  def apply(
-    spatialBounds:     List[Int],
-    temporalDimension: Int,
-    numChannel:        Int,
-    outputBufferDepth: Int,
-    tcdmSize:          Int,
-    tcdmPhysWordSize:  Int,
-    tcdmLogicWordSize: Seq[Int],
-    hasGatherScatter:  Boolean
-  ): AddressGenUnitParam =
-    apply(
-      spatialBounds,
-      temporalDimension,
-      numChannel,
-      outputBufferDepth,
-      tcdmSize,
-      tcdmPhysWordSize,
-      tcdmLogicWordSize,
-      hasGatherScatter,
-      indexedLanesPerOffset = 2,
-      indexedLaneByteStride = 8
-    )
-
   def apply(
     spatialBounds:     List[Int],
     temporalDimension: Int,
@@ -100,17 +40,15 @@ object AddressGenUnitParam {
     tcdmPhysWordSize:  Int,
     tcdmLogicWordSize: Seq[Int]
   ): AddressGenUnitParam =
-    apply(
-      spatialBounds,
-      temporalDimension,
-      numChannel,
-      outputBufferDepth,
-      tcdmSize,
-      tcdmPhysWordSize,
-      tcdmLogicWordSize,
-      hasGatherScatter      = false,
-      indexedLanesPerOffset = 2,
-      indexedLaneByteStride = 8
+    new AddressGenUnitParam(
+      spatialBounds     = spatialBounds,
+      temporalDimension = temporalDimension,
+      addressWidth      = log2Ceil(tcdmSize) + 10,
+      numChannel        = numChannel,
+      outputBufferDepth = outputBufferDepth,
+      tcdmSize          = tcdmSize,
+      tcdmPhysWordSize  = tcdmPhysWordSize,
+      tcdmLogicWordSize = tcdmLogicWordSize
     )
 
   def apply(
@@ -128,8 +66,7 @@ object AddressGenUnitParam {
       outputBufferDepth = outputBufferDepth,
       tcdmSize          = tcdmSize,
       tcdmPhysWordSize  = 256,
-      tcdmLogicWordSize = Seq(256),
-      hasGatherScatter  = false
+      tcdmLogicWordSize = Seq(256)
     )
 
   def apply(
@@ -146,8 +83,7 @@ object AddressGenUnitParam {
       outputBufferDepth = outputBufferDepth,
       tcdmSize          = tcdmSize,
       tcdmPhysWordSize  = 256,
-      tcdmLogicWordSize = Seq(256),
-      hasGatherScatter  = false
+      tcdmLogicWordSize = Seq(256)
     )
 
   // The Very Simple instantiation of the Param
@@ -181,22 +117,16 @@ class ReaderWriterParam(
   val configurableByteMask: Boolean   = false,
   val crossClockDomain:     Boolean   = false,
   val dynamicPriority:      Boolean   = true,
-  val higherStaticPriority: Boolean   = false,
-  val hasGatherScatter:     Boolean   = false,
-  val indexedLanesPerOffset: Int      = 2,
-  val indexedLaneByteStride: Int      = 8
+  val higherStaticPriority: Boolean   = false
 ) {
   val aguParam = AddressGenUnitParam(
-    spatialBounds          = spatialBounds,
-    temporalDimension      = temporalDimension,
-    numChannel             = numChannel,
-    outputBufferDepth      = addressBufferDepth,
-    tcdmSize               = tcdmSize,
-    tcdmPhysWordSize       = tcdmPhysWordSize,
-    tcdmLogicWordSize      = tcdmLogicWordSize,
-    hasGatherScatter       = hasGatherScatter,
-    indexedLanesPerOffset  = indexedLanesPerOffset,
-    indexedLaneByteStride  = indexedLaneByteStride
+    spatialBounds     = spatialBounds,
+    temporalDimension = temporalDimension,
+    numChannel        = numChannel,
+    outputBufferDepth = addressBufferDepth,
+    tcdmSize          = tcdmSize,
+    tcdmPhysWordSize  = tcdmPhysWordSize,
+    tcdmLogicWordSize = tcdmLogicWordSize
   )
 
   val tcdmParam = TCDMParam(
@@ -216,8 +146,5 @@ class ReaderWriterParam(
                                                                 else
                                                                   0) + (if (tcdmLogicWordSize.length > 1) 1
                                                                         else
-                                                                          0) + (if (hasGatherScatter)
-                                                                                  1 + aguParam.indexedOffsetCount
-                                                                                else
-                                                                                  0)
+                                                                          0)
 }
